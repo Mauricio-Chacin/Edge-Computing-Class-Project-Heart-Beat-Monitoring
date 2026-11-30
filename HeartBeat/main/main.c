@@ -226,6 +226,6 @@ void app_main(void)
     vTaskDelay(pdMS_TO_TICKS(3000));
     display_queue = xQueueCreate(16, sizeof(display_msg_t));
     configASSERT(display_queue);
-    xTaskCreate(sensor_task, "sensor_task", 4096, NULL, 5, NULL);
+    xTaskCreate(sensor_task, "sensor_task", 16384, NULL, 5, NULL);   // the model needs a large stack
     xTaskCreate(display_task, "display", 4096, NULL, 4, NULL);
 }
