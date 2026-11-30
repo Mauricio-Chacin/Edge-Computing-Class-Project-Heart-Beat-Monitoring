@@ -134,6 +134,7 @@ static void sensor_task(void *arg)
             display_send(display_queue,&m);
             continue;                           // no model run, so no alert
         }
+        if (!finger_was_on) printf("Finger detected, measuring...\n");
         finger_was_on = true;
 
         float t = Temp_read();
@@ -145,7 +146,14 @@ static void sensor_task(void *arg)
         float SmoothTemp = EMAFilter(temp);
 
         ppg_result_t r;
-        if (!ppg_push(&ppg, ir, red, &r)) continue;   // true once per second
+        bool new_result = ppg_push(&ppg, ir, red, &r);   // true once per second
+
+        if (!have_bpm && !(new_result && r.bpm_valid)) {   // no reading yet: show dashes
+            display_msg_t m = { .finger = true, .measuring = true };
+            display_send(display_queue, &m);
+            continue;
+        }
+        if (!new_result) continue;
 
         if (r.bpm_valid) {
             last_bpm = r.bpm;
@@ -208,7 +216,8 @@ static void display_task(void *arg)
         }
         if (!got_any) continue;
 
-        if (latest.finger) OledShowReadings(&latest,OledBase);
+        if (latest.finger && latest.measuring) OledShowMeasuring(OledBase);
+        else if (latest.finger) OledShowReadings(&latest,OledBase);
         else               OledClearReadings(OledBase);
     }
 }

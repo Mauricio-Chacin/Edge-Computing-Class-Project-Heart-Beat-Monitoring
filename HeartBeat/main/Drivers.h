@@ -42,6 +42,7 @@ i2c_master_dev_handle_t Oled_dev;
 typedef struct {
     bool    finger;            // false => show "no finger"
     bool    alert;
+    bool    measuring;         // finger is on but the first reading isn't ready yet
     uint8_t bpm_digits[3];  uint8_t bpm_len;    // e.g. 113.4 -> {1,1,3} len 3 | 72.5 -> {7,2} len 2
     uint8_t spo2_digits[3]; uint8_t spo2_len;   // e.g. 98.4 -> {9,8} len 2 | 100 -> {1,0,0} len 3
     uint8_t temp_digits[3];                     // e.g. 36.52 -> {3,6,5} (draw the dot after digit 2)
@@ -70,6 +71,7 @@ void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitma
 int split_digits(int v, uint8_t *out);
 void OledShowReadings( const display_msg_t *m,uint8_t *Bitmap);
 void OledClearReadings(uint8_t *Bitmap);
+void OledShowMeasuring(uint8_t *Bitmap);
 //Queue
 void display_send(QueueHandle_t display,const display_msg_t *m);
 
