@@ -72,6 +72,7 @@ int split_digits(int v, uint8_t *out);
 void OledShowReadings( const display_msg_t *m,uint8_t *Bitmap);
 void OledClearReadings(uint8_t *Bitmap);
 void OledShowMeasuring(uint8_t *Bitmap);
+void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen);
 //Queue
 void display_send(QueueHandle_t display,const display_msg_t *m);
 

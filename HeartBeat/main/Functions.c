@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include <string.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // OLED bitmap 128x64
 
@@ -185,6 +186,15 @@ void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitma
         uint8_t digit = (i < len) ? Reading[i] : 10;   // 10 = blank, so no old digit is left behind
         PrintNum(Start + i, digit, Bitmap);
     }
+}
+// Shows the ALERT screen for 2 s, then redraws the normal screen
+void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
+    static uint8_t TempBuf[1024];
+    horizontal_to_pages(AlertScreen,TempBuf);
+    OLED_WriteBuffer(Oled_dev,TempBuf);
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    horizontal_to_pages(BaseScreen,TempBuf);
+    OLED_WriteBuffer(Oled_dev,TempBuf);
 }
 void OledShowMeasuring(uint8_t *Bitmap){
     const uint8_t Dash[3] = {11,11,11};
