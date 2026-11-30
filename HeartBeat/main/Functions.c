@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include <string.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // OLED bitmap 128x64
 
@@ -126,7 +127,7 @@ void horizontal_to_pages(uint8_t *src, uint8_t *dst)
 void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap) {
     int Start = 0;
     uint8_t TempBuf[1024];
-    uint8_t font5x8[11][8] = {
+    uint8_t font5x8[12][8] = {
     {0x38,0x44,0x44,0x4C,0x54,0x64,0x44,0x38}, //0
     {0x10,0x30,0x50,0x10,0x10,0x10,0x10,0x7C}, // 1
     {0x78,0x0C,0x0C,0x0C,0x38,0x60,0x60,0x7C}, //2
@@ -137,7 +138,8 @@ void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap) {
     {0x7C,0x7C,0x0C,0x0C,0x0C,0x0C,0x0C,0x0C}, //7
     {0x38,0x44,0x44,0x44,0x7C,0x44,0x44,0x38}, // 8
     {0x38,0x44,0x44,0x44,0x7C,0x04,0x44,0x78}, // 9
-    {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}//Clear
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},//Clear
+    {0x00,0x00,0x00,0x7C,0x7C,0x00,0x00,0x00} // - (dash)
     };
     switch (pos)
     {
@@ -180,11 +182,26 @@ void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap) {
 
 }
 void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitmap){
-    int Count = 0;
-    for(int i = Start; i < (Start + len); i++){
-        PrintNum(i,Reading[Count],Bitmap);
-        Count++;
+    for(int i = 0; i < 3; i++){
+        uint8_t digit = (i < len) ? Reading[i] : 10;   // 10 = blank, so no old digit is left behind
+        PrintNum(Start + i, digit, Bitmap);
     }
+}
+// Shows the ALERT screen for 2 s, then redraws the normal screen
+void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
+    static uint8_t TempBuf[1024];
+    horizontal_to_pages(AlertScreen,TempBuf);
+    OLED_WriteBuffer(Oled_dev,TempBuf);
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    horizontal_to_pages(BaseScreen,TempBuf);
+    OLED_WriteBuffer(Oled_dev,TempBuf);
+}
+// Shows dashes while the first reading is being measured
+void OledShowMeasuring(uint8_t *Bitmap){
+    const uint8_t Dash[3] = {11,11,11};
+    PrintReading(1,Dash,3,Bitmap);
+    PrintReading(4,Dash,3,Bitmap);
+    PrintReading(7,Dash,3,Bitmap);
 }
 void OledShowReadings(const display_msg_t *m, uint8_t *Bitmap){
     PrintReading(1,m->bpm_digits,m->bpm_len,Bitmap);

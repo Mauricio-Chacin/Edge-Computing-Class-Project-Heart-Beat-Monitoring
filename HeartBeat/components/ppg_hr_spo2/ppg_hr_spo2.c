@@ -6,7 +6,8 @@
 #include <string.h>
 
 #define EXTRA_BEFORE   (PPG_MA_SIZE / 2)               // samples before the window, needed by the moving average
-#define FIRST_OUTPUT   (PPG_BUF_LEN + EXTRA_BEFORE)    // first result after 114 samples (about 11.4 s)
+#define EXTRA          (PPG_MA_SIZE - 1)               // extra samples around a window (5 before, 4 after)
+#define FULL_OUTPUT    (PPG_BUF_LEN + EXTRA_BEFORE)    // first full 10 s result after 114 samples (about 11.4 s)
 
 void ppg_init(ppg_state_t *s)
 {
@@ -36,10 +37,10 @@ static double std_dev(const float *x, int n)
 }
 
 // Pulse signal = raw value minus the average of the 10 samples around it.
-// This removes the slow baseline and leaves only the heartbeat wiggle.
-static void remove_baseline(const float *raw, float *pulse)
+// This removes the slow baseline and leaves only the heartbeat wiggle. raw holds n + 9 samples.
+static void remove_baseline(const float *raw, float *pulse, int n)
 {
-    for (int k = 0; k < PPG_WINDOW_SAMPLES; k++) {
+    for (int k = 0; k < n; k++) {
         int first = k;                                    // the 10 samples around window sample k
         double avg = 0.0;
         for (int j = first; j < first + PPG_MA_SIZE; j++) avg += raw[j];
@@ -102,12 +103,12 @@ static float calc_bpm(const int *beats, int count)
 }
 
 // SpO2 from the ratio of ratios. AC = size of the pulse (RMS), DC = average level of the raw signal.
-static float calc_spo2(const float *ir, const float *red, const float *pulse_ir, const float *pulse_red)
+static float calc_spo2(const float *ir, const float *red, const float *pulse_ir, const float *pulse_red, int n)
 {
-    double ac_ir = rms(pulse_ir, PPG_WINDOW_SAMPLES);
-    double ac_red = rms(pulse_red, PPG_WINDOW_SAMPLES);
-    double dc_ir = mean(&ir[EXTRA_BEFORE], PPG_WINDOW_SAMPLES);
-    double dc_red = mean(&red[EXTRA_BEFORE], PPG_WINDOW_SAMPLES);
+    double ac_ir = rms(pulse_ir, n);
+    double ac_red = rms(pulse_red, n);
+    double dc_ir = mean(&ir[EXTRA_BEFORE], n);
+    double dc_red = mean(&red[EXTRA_BEFORE], n);
     if (ac_ir == 0.0) return 0.0f;
     double R = (ac_red / dc_red) / (ac_ir / dc_ir);
     return (float)(PPG_SPO2_A - PPG_SPO2_B * R);
@@ -122,19 +123,27 @@ bool ppg_push(ppg_state_t *s, uint32_t ir, uint32_t red, ppg_result_t *out)
     s->red[PPG_BUF_LEN - 1] = (float)red;
     s->count++;
 
-    // wait until the buffer is full, then give one result per second
-    if (s->count < FIRST_OUTPUT || (s->count - FIRST_OUTPUT) % PPG_SAMPLE_RATE_HZ != 0) {
-        return false;
-    }
+    // one result per second
+    if (s->count % PPG_SAMPLE_RATE_HZ != FULL_OUTPUT % PPG_SAMPLE_RATE_HZ) return false;
+
+    // window length: whatever has been collected so far, from 5 s up to 10 s
+    int n = (int)s->count - EXTRA - EXTRA_BEFORE;
+    if (n < PPG_MIN_SAMPLES) return false;
+    if (n > PPG_WINDOW_SAMPLES) n = PPG_WINDOW_SAMPLES;
+
+    // the window is the newest n + 9 samples at the end of the buffer
+    const float *ir_win = &s->ir[PPG_BUF_LEN - (n + EXTRA)];
+    const float *red_win = &s->red[PPG_BUF_LEN - (n + EXTRA)];
 
     float pulse_ir[PPG_WINDOW_SAMPLES], pulse_red[PPG_WINDOW_SAMPLES];
-    remove_baseline(s->ir, pulse_ir);
-    remove_baseline(s->red, pulse_red);
+    remove_baseline(ir_win, pulse_ir, n);
+    remove_baseline(red_win, pulse_red, n);
 
-    out->spo2 = calc_spo2(s->ir, s->red, pulse_ir, pulse_red);
+    out->spo2 = calc_spo2(ir_win, red_win, pulse_ir, pulse_red, n);
+    out->full_window = (n == PPG_WINDOW_SAMPLES);
 
     int beats[PPG_MAX_BEATS];
-    int count = find_beats(pulse_ir, PPG_WINDOW_SAMPLES, beats);
+    int count = find_beats(pulse_ir, n, beats);
     out->bpm_valid = (count >= 3);
     out->bpm = out->bpm_valid ? calc_bpm(beats, count) : 0.0f;
     return true;
