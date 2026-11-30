@@ -37,13 +37,18 @@
     0xA8, 0x26, 0x1B, 0x36, 0x07, 0xEA, 0xF5, 0xB7, \
     0x88, 0x46, 0xE1, 0x36, 0x3E, 0x48, 0xB5, 0xBE
 
-#define BLE_PAYLOAD_MAX 16
+#define BLE_PAYLOAD_MAX 20
 #define BLE_DEVICE_NAME "HeartBeatMonitor"
 
 typedef struct {
-    float    temp;     // filtered temperature, °C
-    uint32_t red;      // filtered red value
+    float bpm_avg;      // beats/min
+    float spo2_avg;     // %
+    float temp_avg;     // °C
+    float bpm_std;      // beats/min
+    float spo2_std;     // %
 } sensor_data_t;
+
+static_assert(sizeof(sensor_data_t) == 20, "BLE packet must be 20 bytes");
 
 //Handle Variables for I2C
 i2c_master_bus_handle_t busSensor;

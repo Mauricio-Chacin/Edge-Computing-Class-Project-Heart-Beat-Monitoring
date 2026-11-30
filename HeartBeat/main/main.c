@@ -12,7 +12,7 @@
 #include "Helpers.c"
 #include "Functions.c"
 
-static const char *TAG = "MAIN";
+static const char *MAIN_TAG = "MAIN";
 static QueueHandle_t sensor_queue = NULL;
 
 uint8_t OledBase[1024] = {
@@ -94,9 +94,15 @@ static void sensor_task(void *arg)
                temp, (unsigned long)red, (unsigned long)ir,
                (unsigned long)SmoothRed, SmoothTemp);
 
-        /* Hand the filtered data to the BLE task */
-        sensor_data_t data = { .temp = SmoothTemp, .red = SmoothRed };
+        sensor_data_t data = {
+            .bpm_avg  = 72.0f,       // placeholder
+            .spo2_avg = 98.0f,       // placeholder
+            .temp_avg = SmoothTemp,  // real: EMA-filtered temperature
+            .bpm_std  = 3.5f,        // placeholder
+            .spo2_std = 0.8f,        // placeholder
+        };
         xQueueOverwrite(sensor_queue, &data);
+
 
         vTaskDelay(pdMS_TO_TICKS(500));
     }
@@ -104,23 +110,15 @@ static void sensor_task(void *arg)
 static void ble_task(void *arg)
 {
     sensor_data_t data;
-    char msg[BLE_PAYLOAD_MAX];
 
     while (1) {
         if (xQueueReceive(sensor_queue, &data, portMAX_DELAY) != pdTRUE) {
             continue;
         }
 
-        int len = snprintf(msg, sizeof(msg), "%.2f,%lu",
-                           data.temp, (unsigned long)data.red);
-        if (len <= 0 || len >= (int)sizeof(msg)) {
-            ESP_LOGW(TAG, "Payload too long, skipped");
-            continue;
-        }
-
-        int rc = ble_send_value(msg, (uint16_t)len);
+        int rc = ble_send_value(&data, sizeof(data));   // raw 20 bytes
         if (rc == -1 || rc == -3 || rc == -4) {
-            ESP_LOGW(TAG, "BLE send failed: %d", rc);
+            ESP_LOGW(MAIN_TAG, "BLE send failed: %d", rc);
         }
     }
 }
