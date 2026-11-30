@@ -215,19 +215,16 @@ static void sensor_task(void *arg)
 
         ppg_result_t r;
         bool new_result = ppg_push(&ppg, ir, red, &r);   // true once per second
-
-        if (!have_bpm && !(new_result && r.bpm_valid)) {   // no reading yet: show dashes
+        if (new_result && r.bpm_valid) {
+            last_bpm = r.bpm;
+            have_bpm = true;
+        }
+        if (!have_bpm) {                                  // no reading yet: show dashes
             display_msg_t m = { .finger = true, .measuring = true };
             display_send(display_queue, &m);
             continue;
         }
         if (!new_result) continue;
-
-        if (r.bpm_valid) {
-            last_bpm = r.bpm;
-            have_bpm = true;
-        }
-        if (!have_bpm) continue;
 
         if (rows_filled == WINDOW_ROWS) {
             memmove(&window[0], &window[3], (WINDOW_ROWS - 1) * 3 * sizeof(float));
@@ -272,7 +269,7 @@ static void sensor_task(void *arg)
 static void display_task(void *arg)
 {
     TickType_t last_wake = xTaskGetTickCount();
-    bool alert_shown = false;        // true while the current alert has already been shown
+    bool was_alert = false;
 
     for (;;) {
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(1000));
@@ -285,13 +282,8 @@ static void display_task(void *arg)
         }
         if (!got_any) continue;
 
-        // show the ALERT screen once for 2 s when an alert starts, then go back to the readings
-        if (latest.alert && !alert_shown) {
-            alert_shown = true;
-            OledShowAlert(AlertBase, OledBase);
-            last_wake = xTaskGetTickCount();
-        }
-        if (!latest.alert) alert_shown = false;           // ready to show it again next time
+        if (latest.alert && !was_alert) OledShowAlert(AlertBase, OledBase);   // only when an alert starts
+        was_alert = latest.alert;
 
         if (latest.finger && latest.measuring) OledShowMeasuring(OledBase);
         else if (latest.finger) OledShowReadings(&latest,OledBase);

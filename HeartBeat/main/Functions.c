@@ -196,6 +196,7 @@ void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
     horizontal_to_pages(BaseScreen,TempBuf);
     OLED_WriteBuffer(Oled_dev,TempBuf);
 }
+// Shows dashes while the first reading is being measured
 void OledShowMeasuring(uint8_t *Bitmap){
     const uint8_t Dash[3] = {11,11,11};
     PrintReading(1,Dash,3,Bitmap);
