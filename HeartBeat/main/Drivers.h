@@ -6,6 +6,8 @@
 #include "esp_err.h"
 #include <driver/i2c_master.h>
 #include <driver/gpio.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 //MACROS FOR I2C COMMUNICATION Bus 1
 #define I2C_SDAONE       GPIO_NUM_21
 #define I2C_SCLONE       GPIO_NUM_22
@@ -37,6 +39,11 @@
 
 #define BLE_PAYLOAD_MAX 16
 #define BLE_DEVICE_NAME "HeartBeatMonitor"
+
+typedef struct {
+    float    temp;     // filtered temperature, °C
+    uint32_t red;      // filtered red value
+} sensor_data_t;
 
 //Handle Variables for I2C
 i2c_master_bus_handle_t busSensor;

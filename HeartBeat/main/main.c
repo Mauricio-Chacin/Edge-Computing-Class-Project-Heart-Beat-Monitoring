@@ -4,11 +4,16 @@
 #include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include "esp_err.h"
+#include "esp_log.h"
 #include "nvs_flash.h"
 #include "Drivers.h"
 #include "Helpers.c"
 #include "Functions.c"
+
+static const char *TAG = "MAIN";
+static QueueHandle_t sensor_queue = NULL;
 
 uint8_t OledBase[1024] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -80,35 +85,45 @@ uint8_t Buf[1024];
 static void sensor_task(void *arg)
 {
     uint32_t red = 0, ir = 0;
-    char msg[BLE_PAYLOAD_MAX];
-
     while (1) {
         while (Heart_read_sample(&red, &ir)) { }   // drain FIFO, keep latest
         float temp = Temp_read();
-
-        uint32_t SmoothRed  = MovingAverage(red);
-        float    SmoothTemp = EMAFilter(temp);
-
+        uint32_t SmoothRed = MovingAverage(red);
+        float SmoothTemp = EMAFilter(temp);
         printf("Temp: %.2f C | RED: %lu | IR: %lu | RedS: %lu | TempS: %.2f\n",
                temp, (unsigned long)red, (unsigned long)ir,
                (unsigned long)SmoothRed, SmoothTemp);
 
-        /* Pack filtered values as text: "TEMP,RED" */
-        int len = snprintf(msg, sizeof(msg), "%.2f,%lu",
-                           SmoothTemp, (unsigned long)SmoothRed);
-
-        if (len > 0 && len < (int)sizeof(msg)) {
-            int rc = ble_send_value(msg, (uint16_t)len);
-            if (rc == -1 || rc == -3 || rc == -4) {
-                printf("BLE send failed: %d\n", rc);
-            }
-            /* rc == -2: no laptop subscribed yet, which is normal */
-        }
+        /* Hand the filtered data to the BLE task */
+        sensor_data_t data = { .temp = SmoothTemp, .red = SmoothRed };
+        xQueueOverwrite(sensor_queue, &data);
 
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
+static void ble_task(void *arg)
+{
+    sensor_data_t data;
+    char msg[BLE_PAYLOAD_MAX];
 
+    while (1) {
+        if (xQueueReceive(sensor_queue, &data, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+
+        int len = snprintf(msg, sizeof(msg), "%.2f,%lu",
+                           data.temp, (unsigned long)data.red);
+        if (len <= 0 || len >= (int)sizeof(msg)) {
+            ESP_LOGW(TAG, "Payload too long, skipped");
+            continue;
+        }
+
+        int rc = ble_send_value(msg, (uint16_t)len);
+        if (rc == -1 || rc == -3 || rc == -4) {
+            ESP_LOGW(TAG, "BLE send failed: %d", rc);
+        }
+    }
+}
 void app_main(void)
 {
     /* INITIALIZE NVS */
@@ -118,6 +133,9 @@ void app_main(void)
         ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
+
+    sensor_queue = xQueueCreate(1, sizeof(sensor_data_t));
+    configASSERT(sensor_queue != NULL);
 
     i2c_init();
     Heart_init();
@@ -129,4 +147,5 @@ void app_main(void)
     horizontal_to_pages(OledBase,Buf);
     OLED_WriteBuffer(Oled_dev,Buf);
     xTaskCreate(sensor_task, "sensor_task", 4096, NULL, 5, NULL);
+    xTaskCreate(ble_task, "ble_task", 4096, NULL, 5, NULL);
 }
