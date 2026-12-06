@@ -2,6 +2,8 @@
 #include "Drivers.h"
 #include "esp_err.h"
 #include <string.h>
+#include <stdio.h>
+#include <math.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -187,6 +189,49 @@ void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitma
         PrintNum(Start + i, digit, Bitmap);
     }
 }
+// Checks which vital signs are out of range in the window (rows of bpm, spo2, temp)
+uint8_t AlertReasons(const float *window, int rows)
+{
+    float bpm_avg = 0, spo2_avg = 0, temp_avg = 0;
+    for (int i = 0; i < rows; i++) {
+        bpm_avg  += window[i * 3 + 0];
+        spo2_avg += window[i * 3 + 1];
+        temp_avg += window[i * 3 + 2];
+    }
+    bpm_avg  /= rows;
+    spo2_avg /= rows;
+    temp_avg /= rows;
+
+    float bpm_var = 0;
+    for (int i = 0; i < rows; i++) {
+        float d = window[i * 3 + 0] - bpm_avg;
+        bpm_var += d * d;
+    }
+    float bpm_std = sqrtf(bpm_var / rows);
+
+    uint8_t reasons = 0;
+    if (bpm_avg > HR_HIGH)     reasons |= REASON_HIGH_HR;
+    if (bpm_avg < HR_LOW)      reasons |= REASON_LOW_HR;
+    if (bpm_std > HR_STD_MAX)  reasons |= REASON_IRREG_HR;
+    if (spo2_avg < SPO2_LOW)   reasons |= REASON_LOW_SPO2;
+    if (temp_avg > TEMP_HIGH)  reasons |= REASON_HIGH_TEMP;
+    if (temp_avg < TEMP_LOW)   reasons |= REASON_LOW_TEMP;
+    return reasons;
+}
+
+// Prints the alert and one line per reason
+void PrintAlertReasons(uint8_t reasons)
+{
+    printf("<<< ALERT >>>\n");
+    if (reasons & REASON_HIGH_HR)   printf("  High heart rate (possible tachycardia)\n");
+    if (reasons & REASON_LOW_HR)    printf("  Low heart rate (possible bradycardia)\n");
+    if (reasons & REASON_IRREG_HR)  printf("  Irregular heart rate\n");
+    if (reasons & REASON_LOW_SPO2)  printf("  Low oxygen (possible hypoxia)\n");
+    if (reasons & REASON_HIGH_TEMP) printf("  High skin temperature\n");
+    if (reasons & REASON_LOW_TEMP)  printf("  Low skin temperature\n");
+    if (reasons == 0)               printf("  Unusual reading, check sensor\n");
+}
+
 // Shows the ALERT screen for 2 s, then redraws the normal screen
 void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
     static uint8_t TempBuf[1024];

@@ -31,6 +31,20 @@
 #define FINGER_RED_MIN       30000
 #define FINGER_LOST_SAMPLES  5      // 5 x 100 ms = 0.5 s below threshold => finger is gone
 
+//Alert reasons: checked on the 10 s window after the model raises an alert
+#define HR_HIGH          100.0f    // BPM
+#define HR_LOW           60.0f     // BPM
+#define HR_STD_MAX       15.0f     // BPM std dev over the window
+#define SPO2_LOW         92.0f     // %
+#define TEMP_HIGH        35.0f     // finger skin temperature, C
+#define TEMP_LOW         24.0f
+#define REASON_HIGH_HR   0x01
+#define REASON_LOW_HR    0x02
+#define REASON_IRREG_HR  0x04
+#define REASON_LOW_SPO2  0x08
+#define REASON_HIGH_TEMP 0x10
+#define REASON_LOW_TEMP  0x20
+
 //Handle Variables for I2C
 i2c_master_bus_handle_t busSensor;
 i2c_master_bus_handle_t busOled;
@@ -73,6 +87,9 @@ void OledShowReadings( const display_msg_t *m,uint8_t *Bitmap);
 void OledClearReadings(uint8_t *Bitmap);
 void OledShowMeasuring(uint8_t *Bitmap);
 void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen);
+//Alert reasons
+uint8_t AlertReasons(const float *window, int rows);
+void PrintAlertReasons(uint8_t reasons);
 //Queue
 void display_send(QueueHandle_t display,const display_msg_t *m);
 
