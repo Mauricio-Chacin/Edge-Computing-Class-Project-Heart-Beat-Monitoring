@@ -1,8 +1,13 @@
 #ifndef Drivers_H
 #define Drivers_H
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include "esp_err.h"
 #include <driver/i2c_master.h>
 #include <driver/gpio.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 //MACROS FOR I2C COMMUNICATION Bus 1
 #define I2C_SDAONE       GPIO_NUM_21
 #define I2C_SCLONE       GPIO_NUM_22
@@ -44,6 +49,31 @@
 #define REASON_LOW_SPO2  0x08
 #define REASON_HIGH_TEMP 0x10
 #define REASON_LOW_TEMP  0x20
+
+//BLE UUIDS
+// Service: 4fafc201-1fb5-459e-8fcc-c5c9c331914b
+#define SERVICE_UUID \
+    0x4B, 0x91, 0x31, 0xC3, 0xC9, 0xC5, 0xCC, 0x8F, \
+    0x9E, 0x45, 0xB5, 0x1F, 0x01, 0xC2, 0xAF, 0x4F
+
+// Characteristic: beb5483e-36e1-4688-b7f5-ea07361b26a8
+#define CHAR_UUID \
+    0xA8, 0x26, 0x1B, 0x36, 0x07, 0xEA, 0xF5, 0xB7, \
+    0x88, 0x46, 0xE1, 0x36, 0x3E, 0x48, 0xB5, 0xBE
+
+#define BLE_PAYLOAD_MAX 24
+#define BLE_DEVICE_NAME "HeartBeatMonitor"
+
+typedef struct {
+    float bpm_avg;      // beats/min
+    float spo2_avg;     // %
+    float temp_avg;     // °C
+    float bpm_std;      // beats/min
+    float spo2_std;     // %
+    uint8_t reasons;    // bitmask of alert reasons (see REASON_* macros)
+} sensor_data_t;
+
+static_assert(sizeof(sensor_data_t) == 24, "BLE packet must be 24 bytes");
 
 //Handle Variables for I2C
 i2c_master_bus_handle_t busSensor;
@@ -92,5 +122,9 @@ uint8_t AlertReasons(const float *window, int rows);
 void PrintAlertReasons(uint8_t reasons);
 //Queue
 void display_send(QueueHandle_t display,const display_msg_t *m);
-
+//BLE Functions
+void ble_start(void);
+int ble_send_value(const void *data, uint16_t len);
+//Std functions
+float WindowStd(const float *window, int rows, int col);
 #endif

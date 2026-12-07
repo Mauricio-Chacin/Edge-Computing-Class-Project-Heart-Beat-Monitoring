@@ -1,9 +1,14 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include "esp_err.h"
+#include "esp_log.h"
+#include "nvs_flash.h"
 #include "Drivers.h"
 #include "ppg_hr_spo2.h"
 #include "ei_anomaly.h"
@@ -154,6 +159,10 @@ int Numbers3[3] = {7,8,9};
 //Queue Handler
 static QueueHandle_t display_queue;
 
+//BLE
+static const char *MAIN_TAG = "MAIN";
+static QueueHandle_t sensor_queue = NULL;
+
 static void sensor_task(void *arg)
 {
     static ppg_state_t ppg;
@@ -254,6 +263,16 @@ static void sensor_task(void *arg)
             printf("BPM: %.1f | SpO2: %.1f | Temp: %.2f C | RED: %lu | IR: %lu | Score: %.3f %s\n",
                    last_bpm, r.spo2, SmoothTemp, (unsigned long)red, (unsigned long)ir, score,
                    (score > ANOMALY_THRESHOLD) ? "ABNORMAL" : "normal");
+
+            sensor_data_t data = {
+                .bpm_avg = last_bpm,
+                .spo2_avg = r.spo2,
+                .temp_avg = SmoothTemp,
+                .bpm_std = WindowStd(window, WINDOW_ROWS, 0),
+                .spo2_std = WindowStd(window, WINDOW_ROWS, 1),
+                .reasons = alert ? AlertReasons(window, WINDOW_ROWS) : 0,
+            };
+            xQueueOverwrite(sensor_queue, &data);
         }
 
         if (alert) PrintAlertReasons(AlertReasons(window, WINDOW_ROWS));   // the model raised an alert: name the cause
@@ -292,11 +311,39 @@ static void display_task(void *arg)
     }
 }
 
+static void ble_task(void *arg)
+{
+    sensor_data_t data;
+
+    while (1) {
+        if (xQueueReceive(sensor_queue, &data, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+
+        int rc = ble_send_value(&data, sizeof(data));   // raw 24 bytes
+        if (rc == -1 || rc == -3 || rc == -4) {
+            ESP_LOGW(MAIN_TAG, "BLE send failed: %d", rc);
+        }
+    }
+}
+
 void app_main(void)
 {
+    /* INITIALIZE NVS */
+    esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(ret);
+
+    sensor_queue = xQueueCreate(1, sizeof(sensor_data_t));
+    configASSERT(sensor_queue != NULL);
+
     i2c_init();
     Heart_init();
     Oled_init();
+    ble_start();
     OLED_Clear();
     
     vTaskDelay(pdMS_TO_TICKS(3000));
@@ -307,4 +354,5 @@ void app_main(void)
     configASSERT(display_queue);
     xTaskCreate(sensor_task, "sensor_task", 16384, NULL, 5, NULL);   // the model needs a large stack
     xTaskCreate(display_task, "display", 4096, NULL, 4, NULL);
+    xTaskCreate(ble_task, "ble_task", 4096, NULL, 5, NULL);
 }
