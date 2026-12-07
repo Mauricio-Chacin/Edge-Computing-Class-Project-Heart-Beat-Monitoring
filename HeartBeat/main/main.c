@@ -251,11 +251,12 @@ static void sensor_task(void *arg)
             for (int i = 0; i < ALERT_WINDOW; i++) abnormal_count += abnormal_history[i];
             alert = (abnormal_count >= ALERT_NEEDED);
 
-            printf("BPM: %.1f | SpO2: %.1f | Temp: %.2f C | RED: %lu | IR: %lu | Score: %.3f %s%s\n",
+            printf("BPM: %.1f | SpO2: %.1f | Temp: %.2f C | RED: %lu | IR: %lu | Score: %.3f %s\n",
                    last_bpm, r.spo2, SmoothTemp, (unsigned long)red, (unsigned long)ir, score,
-                   (score > ANOMALY_THRESHOLD) ? "ABNORMAL" : "normal",
-                   alert ? "  <<< ALERT >>>" : "");
+                   (score > ANOMALY_THRESHOLD) ? "ABNORMAL" : "normal");
         }
+
+        if (alert) PrintAlertReasons(AlertReasons(window, WINDOW_ROWS));   // the model raised an alert: name the cause
 
         // ---- (2) digit arrays + (3) send to the OLED queue ----
         display_msg_t m = { .finger = true, .alert = alert };
