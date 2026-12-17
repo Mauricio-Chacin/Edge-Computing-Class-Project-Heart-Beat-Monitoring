@@ -152,10 +152,6 @@ uint8_t AlertBase[1024] = {
 //Oled Screen Buffers
 
 uint8_t Buf[1024];
-uint8_t FontBuf[5];
-int Numbers[3] = {1,2,3};
-int Numbers2[3] = {4,5,6};
-int Numbers3[3] = {7,8,9};
 //Queue Handler
 static QueueHandle_t display_queue;
 

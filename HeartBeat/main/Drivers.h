@@ -23,7 +23,6 @@
 #define I2C_TIMEOUT   100   // ms
 
 //Filters
-#define K 10
 #define ALPHA 0.5
 
 //Sampling and anomaly detection
@@ -104,12 +103,10 @@ void Oled_init(void);
 float Temp_read(void);
 bool Heart_read_sample(uint32_t *red, uint32_t *ir);
 //Filters
-uint32_t MovingAverage(uint32_t sample);
 float EMAFilter(float sample);
 //Oled
 void OLED_WriteBuffer(i2c_master_dev_handle_t dev, const uint8_t *bitmap);
 void horizontal_to_pages(uint8_t *src, uint8_t *dst);
-void set_cursor(uint8_t x, uint8_t page);
 void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap);
 void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitmap);
 int split_digits(int v, uint8_t *out);

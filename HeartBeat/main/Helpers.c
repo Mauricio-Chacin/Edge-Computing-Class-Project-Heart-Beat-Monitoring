@@ -10,7 +10,6 @@ i2c_master_bus_handle_t busOled;
 i2c_master_dev_handle_t Temp_dev;
 i2c_master_dev_handle_t Heart_dev;
 i2c_master_dev_handle_t Oled_dev;
-//Oled Screen bitmaps
 
 void i2c_init()
 {

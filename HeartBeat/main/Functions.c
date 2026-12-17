@@ -67,28 +67,6 @@ bool Heart_read_sample(uint32_t *red, uint32_t *ir)
     return true;
 }
 
-uint32_t HeartRateWindow[K];
-int CountHeart = 0;
-int IdxHeart = 0;
-uint32_t Sum = 0;
-
-uint32_t MovingAverage(uint32_t sample){
-    if(CountHeart == K){
-        Sum -= HeartRateWindow[IdxHeart];  
-    }
-    else{
-        CountHeart++;
-    }
-    HeartRateWindow[IdxHeart] = sample;
-    Sum += sample;
-    if(IdxHeart == K -1){
-        IdxHeart = 0;
-    }
-    else{
-    IdxHeart++;
-    }
-    return (Sum/CountHeart);
-}
 float PreviousEma = 0;
 
 float EMAFilter(float sample){
@@ -103,19 +81,6 @@ float EMAFilter(float sample){
     return Ema;
     }
 }
-int FrameBuffer[1024];
-void fb_set_pixel(int x, int y)       // turn ON
-{
-    if (x < 0 || x >= OLED_W || y < 0 || y >= OLED_H) return;
-    FrameBuffer[(y / 8) * OLED_W + x] |= (1 << (y % 8));
-}
-
-void fb_clear_pixel(int x, int y)     // turn OFF
-{
-    if (x < 0 || x >= OLED_W || y < 0 || y >= OLED_H) return;
-    FrameBuffer[(y / 8) * OLED_W + x] &= ~(1 << (y % 8));
-}
-
 void OLED_WriteBuffer(i2c_master_dev_handle_t dev, const uint8_t *bitmap)
 {
     uint8_t line[OLED_W + 1];
@@ -129,11 +94,6 @@ void OLED_WriteBuffer(i2c_master_dev_handle_t dev, const uint8_t *bitmap)
         memcpy(&line[1], &bitmap[page * OLED_W], OLED_W);
         ESP_ERROR_CHECK(i2c_master_transmit(dev, line, sizeof(line), -1));
     }
-}
-void set_cursor(uint8_t x, uint8_t page) {
-    write_reg(Oled_dev,0x00,0xB0 | (page & 7));
-    write_reg(Oled_dev,0x00,x & 0x0F);
-    write_reg(Oled_dev,0x00,0x10 | (x >> 4));   
 }
 
 void horizontal_to_pages(uint8_t *src, uint8_t *dst)
