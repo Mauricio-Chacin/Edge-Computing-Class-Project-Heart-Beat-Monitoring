@@ -65,3 +65,11 @@ The AI model, exported from Edge Impulse as a C++ library ([project 1166623](htt
 - **`CMakeLists.txt`**: top-level ESP-IDF project file.
 - **`dependencies.lock`**: ESP-IDF component versions.
 - **`.vscode/`, `.devcontainer/`**: VS Code and container settings for the ESP-IDF extension.
+
+## Dashboard files (`DashBoard Code/`)
+
+A Python program that runs on the PC, receives the data from the ESP32 over BLE and displays it live.
+
+- **`ble_link.py`**: connects to the ESP32 with the `bleak` library. It finds the device named "HeartBeatMonitor", subscribes to its data, unpacks each 24-byte packet (BPM, SpO2, temperature, their variation and the alert-cause bits) and keeps the last 2 minutes of history.
+- **`dashboard.py`**: the web interface, built with NiceGUI. Shows the current BPM, SpO2 and temperature, live charts of the last 2 minutes, the connection status, and a marker on the chart when an alert starts, with its cause.
+- **`Fonts/`**: fonts used by the dashboard.
