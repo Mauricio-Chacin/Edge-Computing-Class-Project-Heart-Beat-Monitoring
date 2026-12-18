@@ -1,4 +1,18 @@
-// Heart rate (BPM) and SpO2 from raw IR/RED samples. See ppg_hr_spo2.h for how to use it.
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+//      ppg_hr_spo2.c: Heart Rate and SpO2 Algorithm                              //
+//                                                                                //
+//      Description: Turns raw infrared (IR) and red light samples from the       //
+//                   MAX30102 into a heart rate (BPM) and blood oxygen (SpO2)     //
+//                   value once per second. The baseline is removed with a 1 s    //
+//                   moving average, heartbeats are found in the IR pulse, and    //
+//                   SpO2 comes from the ratio of the red and IR pulses. See      //
+//                   ppg_hr_spo2.h for how to use it.                             //
+//                                                                                //
+//      Date: December 18, 2026                                                   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
 #include "ppg_hr_spo2.h"
 
 #include <math.h>
@@ -9,11 +23,24 @@
 #define EXTRA          (PPG_MA_SIZE - 1)               // extra samples around a window (5 before, 4 after)
 #define FULL_OUTPUT    (PPG_BUF_LEN + EXTRA_BEFORE)    // first full 10 s result after 114 samples (about 11.4 s)
 
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    ppg_init                                                          //
+// Description: Clears the sample buffer and the sample counter so the algorithm  //
+//              starts from an empty window.                                      //
+// Parameters:  s - pointer to the algorithm state to reset.                      //
+// Returns:     void.                                                             //
+////////////////////////////////////////////////////////////////////////////////////
 void ppg_init(ppg_state_t *s)
 {
     memset(s, 0, sizeof(*s));
 }
 
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    mean                                                              //
+// Description: Computes the average of an array of samples.                      //
+// Parameters:  x - pointer to the samples. n - number of samples.                //
+// Returns:     The mean (double) of the samples.                                 //
+////////////////////////////////////////////////////////////////////////////////////
 static double mean(const float *x, int n)
 {
     double sum = 0.0;
@@ -21,6 +48,13 @@ static double mean(const float *x, int n)
     return sum / n;
 }
 
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    rms                                                               //
+// Description: Computes the root mean square of an array of samples. Used as the //
+//              size (AC part) of the pulse.                                      //
+// Parameters:  x - pointer to the samples. n - number of samples.                //
+// Returns:     The RMS value (double) of the samples.                            //
+////////////////////////////////////////////////////////////////////////////////////
 static double rms(const float *x, int n)
 {
     double sum = 0.0;
@@ -28,6 +62,12 @@ static double rms(const float *x, int n)
     return sqrt(sum / n);
 }
 
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    std_dev                                                           //
+// Description: Computes the standard deviation of an array of samples.           //
+// Parameters:  x - pointer to the samples. n - number of samples.                //
+// Returns:     The standard deviation (double) of the samples.                   //
+////////////////////////////////////////////////////////////////////////////////////
 static double std_dev(const float *x, int n)
 {
     double m = mean(x, n);
@@ -36,8 +76,16 @@ static double std_dev(const float *x, int n)
     return sqrt(sum / n);
 }
 
-// Pulse signal = raw value minus the average of the 10 samples around it.
-// This removes the slow baseline and leaves only the heartbeat wiggle. raw holds n + 9 samples.
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    remove_baseline                                                   //
+// Description: Subtracts a centred 10-sample (1 s) moving average from each raw  //
+//              sample. This removes the slow baseline from finger pressure and   //
+//              leaves only the heartbeat pulse.                                  //
+// Parameters:  raw - raw samples (n + 9 of them, for the moving average). pulse  //
+//              - output array for the n pulse samples. n - window length in      //
+//              samples.                                                          //
+// Returns:     void. On completion, pulse holds the baseline-free signal.        //
+////////////////////////////////////////////////////////////////////////////////////
 static void remove_baseline(const float *raw, float *pulse, int n)
 {
     for (int k = 0; k < n; k++) {
@@ -49,7 +97,14 @@ static void remove_baseline(const float *raw, float *pulse, int n)
     }
 }
 
-// How much the peak at p rises above the higher of the two valleys on either side of it
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    prominence                                                        //
+// Description: Measures how much the peak at position p rises above the higher   //
+//              of the two valleys on either side of it.                          //
+// Parameters:  x - pointer to the pulse signal. n - number of samples. p - index //
+//              of the peak.                                                      //
+// Returns:     The prominence (float) of the peak.                               //
+////////////////////////////////////////////////////////////////////////////////////
 static float prominence(const float *x, int n, int p)
 {
     float left_min = x[p], right_min = x[p];
@@ -58,7 +113,18 @@ static float prominence(const float *x, int n, int p)
     return x[p] - fmaxf(left_min, right_min);
 }
 
-// Finds the heartbeats (peaks) in the pulse signal. Returns how many were found; beats[] holds their positions.
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    find_beats                                                        //
+// Description: Finds the heartbeats in the pulse signal. Every local maximum is  //
+//              a candidate; the tallest are kept first and any candidate closer  //
+//              than 0.4 s to a kept one is dropped. Peaks that do not stand out  //
+//              by at least 0.3 times the signal's standard deviation are         //
+//              rejected.                                                         //
+// Parameters:  x - pointer to the IR pulse signal. n - number of samples. beats  //
+//              - output array for the beat positions.                            //
+// Returns:     The number (int) of beats found. beats[] holds their sample       //
+//              positions.                                                        //
+////////////////////////////////////////////////////////////////////////////////////
 static int find_beats(const float *x, int n, int *beats)
 {
     // 1) every local maximum is a candidate
@@ -95,14 +161,31 @@ static int find_beats(const float *x, int n, int *beats)
     return count;
 }
 
-// BPM = 60 / average time between beats
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    calc_bpm                                                          //
+// Description: Converts beat positions into a heart rate: BPM = 60 / average     //
+//              time between beats (in seconds).                                  //
+// Parameters:  beats - sample positions of the beats. count - number of beats    //
+//              (at least 3).                                                     //
+// Returns:     The heart rate (float) in BPM.                                    //
+////////////////////////////////////////////////////////////////////////////////////
 static float calc_bpm(const int *beats, int count)
 {
     double avg_gap_s = (double)(beats[count - 1] - beats[0]) / (count - 1) / PPG_SAMPLE_RATE_HZ;
     return (float)(60.0 / avg_gap_s);
 }
 
-// SpO2 from the ratio of ratios. AC = size of the pulse (RMS), DC = average level of the raw signal.
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    calc_spo2                                                         //
+// Description: Estimates SpO2 from the ratio of ratios: R = (AC_red / DC_red) /  //
+//              (AC_IR / DC_IR) and SpO2 = 110 - 25R. AC is the RMS of the pulse  //
+//              and DC is the mean of the raw signal. Uses a generic formula and  //
+//              is not calibrated.                                                //
+// Parameters:  ir, red - raw samples of the window. pulse_ir, pulse_red -        //
+//              baseline-free pulse signals. n - window length in samples.        //
+// Returns:     The SpO2 estimate (float) in %. Returns 0 if the IR pulse is      //
+//              flat.                                                             //
+////////////////////////////////////////////////////////////////////////////////////
 static float calc_spo2(const float *ir, const float *red, const float *pulse_ir, const float *pulse_red, int n)
 {
     double ac_ir = rms(pulse_ir, n);
@@ -114,6 +197,16 @@ static float calc_spo2(const float *ir, const float *red, const float *pulse_ir,
     return (float)(PPG_SPO2_A - PPG_SPO2_B * R);
 }
 
+////////////////////////////////////////////////////////////////////////////////////
+// Function:    ppg_push                                                          //
+// Description: Adds one raw IR and red sample to the buffer. Once per second it  //
+//              processes the newest window (5 s at first, growing by 1 s with    //
+//              each new result up to 10 s) and produces a new BPM and SpO2       //
+//              result. Call it every 100 ms.                                     //
+// Parameters:  s - pointer to the algorithm state. ir, red - newest raw MAX30102 //
+//              samples. out - pointer to the result to fill.                     //
+// Returns:     true when *out holds a new result, otherwise false.               //
+////////////////////////////////////////////////////////////////////////////////////
 bool ppg_push(ppg_state_t *s, uint32_t ir, uint32_t red, ppg_result_t *out)
 {
     // slide the buffer by one sample and add the new one
