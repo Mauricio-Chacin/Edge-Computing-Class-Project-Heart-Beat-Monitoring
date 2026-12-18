@@ -1,7 +1,19 @@
-// Heart rate (BPM) and SpO2 estimate from raw MAX30102 IR/RED samples.
-// Call ppg_push() every 100 ms (10 Hz). It returns true once per second when a new result is ready.
-// The first result uses a 5 s window (after about 6.4 s); the window grows by 1 s per result until it
-// reaches the full 10 s (after about 11.4 s). SpO2 uses a generic formula and is not calibrated.
+////////////////////////////////////////////////////////////////////////////////////////
+//                                                                                    //
+//      ppg_hr_spo2.h: Heart Rate and SpO2 Algorithm Interface                        //
+//                                                                                    //
+//      Description: Settings, data types and functions of the ppg_hr_spo2            //
+//                   component. Call ppg_push() every 100 ms (10 Hz); it returns      //
+//                   true once per second when a new result is ready.                 //
+//                   The first result uses a 5 s window (after about 6.4 s); the      //
+//                   window grows by 1 s with each new result until it reaches        //
+//                   the full 10 s (after about 11.4 s). SpO2 uses a generic          //
+//                   formula and is not calibrated.                                   //
+//                                                                                    //
+//      Date: December 18, 2026                                                       //
+//                                                                                    //
+////////////////////////////////////////////////////////////////////////////////////////
+
 #pragma once
 
 #include <stdint.h>
