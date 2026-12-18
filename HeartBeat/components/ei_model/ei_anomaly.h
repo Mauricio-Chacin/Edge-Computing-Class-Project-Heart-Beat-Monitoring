@@ -1,5 +1,15 @@
-// C interface to the Edge Impulse anomaly model, so main.c can stay in C.
-// A window is ei_anomaly_window_rows() rows of 3 values, oldest row first: bpm, spo2, temp_c.
+//////////////////////////////////////////////////////////////////////////////////////
+//                                                                                  //
+//      ei_anomaly.h: Edge Impulse Anomaly Model Interface                          //
+//                                                                                  //
+//      Description: C interface to the Edge Impulse anomaly model, so main.c can   //
+//                   stay in C. A window is ei_anomaly_window_rows() rows of 3      //
+//                   values, oldest row first: bpm, spo2, temp_c.                   //
+//                                                                                  //
+//      Date: December 18, 2026                                                     //
+//                                                                                  //
+//////////////////////////////////////////////////////////////////////////////////////
+
 #pragma once
 
 #include <stdbool.h>
