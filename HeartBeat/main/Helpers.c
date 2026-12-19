@@ -1,3 +1,17 @@
+/******************************************************************************
+ * File:        Helpers.c
+ * Author:      Mauricio
+ * Description:
+ * Contains the low-level hardware driver functions for the wearable health
+ * monitoring system. Handles the initialization and configuration of two
+ * independent I2C buses: one for the temperature and heart rate sensors,
+ * and another for the OLED display.
+ *
+ * Provides generic I2C register read/write functions, initializes the
+ * heart rate and SpO2 sensor, and configures the OLED display by writing
+ * the required control registers.
+ *
+ ******************************************************************************/
 #include "driver/i2c_master.h"
 #include "Drivers.h"
 #include "esp_err.h"

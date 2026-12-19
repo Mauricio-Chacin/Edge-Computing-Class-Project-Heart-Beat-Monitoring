@@ -1,3 +1,22 @@
+/******************************************************************************
+ * File:        main.c
+ * Author:      Mauricio
+ * Description:
+ * Main application file for a wearable health monitoring system based on
+ * ESP32. The application collects heart rate (BPM), blood oxygen saturation
+ * (SpO2), and temperature measurements using connected sensors.
+ *
+ * It processes the collected data using signal filtering and PPG algorithms,
+ * then applies a machine learning anomaly detection model to identify
+ * abnormal physiological patterns.
+ *
+ * The system uses FreeRTOS tasks and queues to manage sensor acquisition,
+ * OLED display updates, and BLE communication independently. When an anomaly
+ * is detected, the OLED displays an alert, while processed sensor data and
+ * anomaly information are transmitted over Bluetooth Low Energy.
+ *
+ ******************************************************************************/
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -150,11 +169,9 @@ uint8_t AlertBase[1024] = {
 };
 
 //Oled Screen Buffers
-
 uint8_t Buf[1024];
 //Queue Handler
 static QueueHandle_t display_queue;
-
 //BLE
 static const char *MAIN_TAG = "MAIN";
 static QueueHandle_t sensor_queue = NULL;
@@ -337,7 +354,7 @@ void app_main(void)
     configASSERT(sensor_queue != NULL);
 
     i2c_init();
-    Heart_init();
+    Heart_init(); 
     Oled_init();
     ble_start();
     OLED_Clear();

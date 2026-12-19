@@ -1,3 +1,20 @@
+/******************************************************************************
+ * File:        Drivers.h
+ * Author:      Mauricio
+ * Description:
+ * Central header file for the wearable health monitoring system. Defines
+ * hardware configuration macros, sensor parameters, sampling settings,
+ * filtering constants, and anomaly detection thresholds.
+ *
+ * Also contains the BLE service and characteristic UUIDs, sensor data
+ * structures, OLED display message structures, and function prototypes
+ * required by the different system modules.
+ *
+ * Acts as the shared interface between the hardware drivers, sensor
+ * processing, OLED display, anomaly detection, and BLE communication
+ * components.
+ *
+ ******************************************************************************/
 #ifndef Drivers_H
 #define Drivers_H
 #include <stdint.h>
