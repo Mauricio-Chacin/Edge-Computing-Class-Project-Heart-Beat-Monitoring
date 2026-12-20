@@ -1,6 +1,8 @@
 /******************************************************************************
  * File:        main.c
- * Author:      Mauricio & Gianluca & Andrei
+ * Author:      Mauricio Chacin
+ *		Gianluca D'Altorio
+ *		Andrei Prodan
  * Description:
  * Main application file for a wearable health monitoring system based on
  * ESP32. The application collects heart rate (BPM), blood oxygen saturation
@@ -34,6 +36,7 @@
 #include "Helpers.c"
 #include "Functions.c"
 
+// Base screen: labels for BPM, SpO2 and temperature
 uint8_t OledBase[1024] = {
 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
@@ -100,7 +103,7 @@ uint8_t OledBase[1024] = {
 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
-//Alert screen, shown for 2 s when an anomaly is detected
+// Alert screen, shown for 2 s when an anomaly is detected
 uint8_t AlertBase[1024] = {
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
   0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
@@ -168,14 +171,25 @@ uint8_t AlertBase[1024] = {
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
 
-//Oled Screen Buffers
+// OLED screen buffer
 uint8_t Buf[1024];
-//Queue Handler
+// Queue from the sensor task to the display task
 static QueueHandle_t display_queue;
-//BLE
+// BLE: log tag and queue from the sensor task to the BLE task
 static const char *MAIN_TAG = "MAIN";
 static QueueHandle_t sensor_queue = NULL;
 
+/******************************************************************************
+ * Function:    sensor_task
+ * Description: Runs every 100 ms. Reads both sensors, checks that a finger is
+ *              on the sensor, runs the BPM/SpO2 algorithm, smooths the
+ *              temperature and, once per second, runs the anomaly model on
+ *              the last 10 s. Applies the 3-of-5 alert rule, prints the
+ *              readings and score, and sends the results to the display and
+ *              BLE queues.
+ * Parameters:  arg - not used.
+ * Returns:     void. Runs forever.
+ ******************************************************************************/
 static void sensor_task(void *arg)
 {
     static ppg_state_t ppg;
@@ -299,6 +313,15 @@ static void sensor_task(void *arg)
     }
 }
 
+/******************************************************************************
+ * Function:    display_task
+ * Description: Runs once per second. Takes the newest message from the
+ *              display queue, shows the ALERT screen when an alert starts,
+ *              and draws the readings, the measuring dashes or a blank
+ *              screen.
+ * Parameters:  arg - not used.
+ * Returns:     void. Runs forever.
+ ******************************************************************************/
 static void display_task(void *arg)
 {
     TickType_t last_wake = xTaskGetTickCount();
@@ -324,6 +347,13 @@ static void display_task(void *arg)
     }
 }
 
+/******************************************************************************
+ * Function:    ble_task
+ * Description: Waits for a new packet from the sensor task and sends it to
+ *              the PC over BLE.
+ * Parameters:  arg - not used.
+ * Returns:     void. Runs forever.
+ ******************************************************************************/
 static void ble_task(void *arg)
 {
     sensor_data_t data;
@@ -340,9 +370,17 @@ static void ble_task(void *arg)
     }
 }
 
+/******************************************************************************
+ * Function:    app_main
+ * Description: Program entry point. Initializes NVS, the I2C buses, the
+ *              sensors, the OLED and BLE, shows the base screen, creates the
+ *              queues and starts the sensor, display and BLE tasks.
+ * Parameters:  None.
+ * Returns:     void.
+ ******************************************************************************/
 void app_main(void)
 {
-    /* INITIALIZE NVS */
+    // Initialize NVS (flash storage needed by BLE)
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());

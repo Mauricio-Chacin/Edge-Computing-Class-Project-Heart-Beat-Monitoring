@@ -1,6 +1,8 @@
 /******************************************************************************
  * File:        Functions.c
- * Author:      Mauricio & Gianluca & Andrei
+ * Author:      Mauricio Chacin
+ *		Gianluca D'Altorio
+ *		Andrei Prodan
  * Description:
  * Contains the main supporting functions for the wearable health monitoring
  * system. Handles temperature and heart rate sensor readings, EMA filtering,
@@ -14,6 +16,8 @@
  * Implements Bluetooth Low Energy communication using the NimBLE stack,
  * including GATT service configuration, device advertising, connection
  * management, notifications, and sensor data transmission.
+ *
+ * Function descriptions are in Drivers.h.
  *
  ******************************************************************************/
 #include "driver/i2c_master.h"
@@ -35,7 +39,7 @@
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
-//BLE
+// BLE connection state
 static const char *TAG = "Functions";
 
 static uint8_t      ble_addr_type;
@@ -52,6 +56,7 @@ static int ble_gap_event(struct ble_gap_event *event, void *arg);
 
 
 
+// Reads the MCP9808 temperature in C.
 float Temp_read(void)
 {
     uint8_t Buffer[2];
@@ -68,6 +73,7 @@ float Temp_read(void)
     return temp;
 }
 
+// Reads one red and IR sample from the MAX30102 FIFO.
 bool Heart_read_sample(uint32_t *red, uint32_t *ir)
 {
     uint8_t wr, rd;
@@ -83,6 +89,7 @@ bool Heart_read_sample(uint32_t *red, uint32_t *ir)
     return true;
 }
 
+// Exponential moving average for the temperature.
 float PreviousEma = 0;
 
 float EMAFilter(float sample){
@@ -97,6 +104,8 @@ float EMAFilter(float sample){
     return Ema;
     }
 }
+
+// Sends a page-format bitmap to the OLED.
 void OLED_WriteBuffer(i2c_master_dev_handle_t dev, const uint8_t *bitmap)
 {
     uint8_t line[OLED_W + 1];
@@ -112,6 +121,7 @@ void OLED_WriteBuffer(i2c_master_dev_handle_t dev, const uint8_t *bitmap)
     }
 }
 
+// Converts a row-by-row bitmap to the OLED page format.
 void horizontal_to_pages(uint8_t *src, uint8_t *dst)
 {
     const int stride = OLED_W / 8;         // bytes per row in source
@@ -127,6 +137,7 @@ void horizontal_to_pages(uint8_t *src, uint8_t *dst)
     }
 }
 
+// Draws one digit, blank or dash at a screen position.
 void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap) {
     int Start = 0;
     uint8_t TempBuf[1024];
@@ -176,21 +187,22 @@ void PrintNum(int pos, uint8_t digit, uint8_t *Bitmap) {
     }
     for(int i = 0; i < 8; i++){
 
-        //for(int j = 0; j < 8; j++){
         Bitmap[Start + (i * 16)] = font5x8[digit][i];
-        //}
     }
     horizontal_to_pages(Bitmap,TempBuf);
     OLED_WriteBuffer(Oled_dev,TempBuf);
 
 }
+
+// Draws a reading and blanks unused positions.
 void PrintReading(int Start, const uint8_t *Reading, uint8_t len, uint8_t *Bitmap){
     for(int i = 0; i < 3; i++){
         uint8_t digit = (i < len) ? Reading[i] : 10;   // 10 = blank, so no old digit is left behind
         PrintNum(Start + i, digit, Bitmap);
     }
 }
-// Checks which vital signs are out of range in the window (rows of bpm, spo2, temp)
+
+// Finds which vital signs are out of range in the window.
 uint8_t AlertReasons(const float *window, int rows)
 {
     float bpm_avg = 0, spo2_avg = 0, temp_avg = 0;
@@ -220,7 +232,7 @@ uint8_t AlertReasons(const float *window, int rows)
     return reasons;
 }
 
-// Std dev of BPM (col 0) or SpO2 (col 1) over the window
+// Standard deviation of BPM (col 0) or SpO2 (col 1) over the window.
 float WindowStd(const float *window, int rows, int col)
 {
     float mean = 0;
@@ -235,7 +247,7 @@ float WindowStd(const float *window, int rows, int col)
     return sqrtf(var / rows);
 }
 
-// Prints the alert and one line per reason
+// Prints the alert and one line per reason.
 void PrintAlertReasons(uint8_t reasons)
 {
     printf("<<< ALERT >>>\n");
@@ -248,7 +260,7 @@ void PrintAlertReasons(uint8_t reasons)
     if (reasons == 0)               printf("  Unusual reading, check sensor\n");
 }
 
-// Shows the ALERT screen for 2 s, then redraws the normal screen
+// Shows the ALERT screen for 2 s, then redraws the normal screen.
 void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
     static uint8_t TempBuf[1024];
     horizontal_to_pages(AlertScreen,TempBuf);
@@ -257,24 +269,31 @@ void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen){
     horizontal_to_pages(BaseScreen,TempBuf);
     OLED_WriteBuffer(Oled_dev,TempBuf);
 }
-// Shows dashes while the first reading is being measured
+
+// Shows dashes while the first reading is being measured.
 void OledShowMeasuring(uint8_t *Bitmap){
     const uint8_t Dash[3] = {11,11,11};
     PrintReading(1,Dash,3,Bitmap);
     PrintReading(4,Dash,3,Bitmap);
     PrintReading(7,Dash,3,Bitmap);
 }
+
+// Draws BPM, SpO2 and temperature.
 void OledShowReadings(const display_msg_t *m, uint8_t *Bitmap){
     PrintReading(1,m->bpm_digits,m->bpm_len,Bitmap);
     PrintReading(4,m->spo2_digits,m->spo2_len,Bitmap);
     PrintReading(7,m->temp_digits,3,Bitmap);
 }
+
+// Blanks all readings (no finger).
 void OledClearReadings(uint8_t *Bitmap){
     const uint8_t Clear[3] = {10,10,10};
     PrintReading(1,Clear,3,Bitmap);
     PrintReading(4,Clear,3,Bitmap);
     PrintReading(7,Clear,3,Bitmap);
 }
+
+// Clears the whole screen.
 void OLED_Clear()
 {
     int length = 1023;
@@ -289,6 +308,7 @@ void OLED_Clear()
                         length + 1, -1);
 }
 
+// Splits 0-999 into digits.
 int split_digits(int v, uint8_t *out)
 {
     if (v < 0)   v = 0;
@@ -300,6 +320,7 @@ int split_digits(int v, uint8_t *out)
 }
 
 
+// Sends to the display queue, dropping the oldest message if full.
 void display_send(QueueHandle_t display,const display_msg_t *m)
 {
     if (xQueueSend(display, m, 0) != pdTRUE) {
@@ -309,6 +330,7 @@ void display_send(QueueHandle_t display,const display_msg_t *m)
     }
 }
 
+// Answers a read request from the PC with the latest packet.
 static int sensor_chr_access(uint16_t conn_handle,
                              uint16_t attr_handle,
                              struct ble_gatt_access_ctxt *ctxt,
@@ -329,6 +351,7 @@ static int sensor_chr_access(uint16_t conn_handle,
     return BLE_ATT_ERR_UNLIKELY;
 }
 
+// GATT table: one service with one characteristic (READ + NOTIFY).
 static const struct ble_gatt_svc_def gatt_svcs[] = {
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
@@ -346,6 +369,7 @@ static const struct ble_gatt_svc_def gatt_svcs[] = {
     { 0 }
 };
 
+// Advertises as "HeartBeatMonitor" so the PC can find and connect.
 static void ble_app_advertise(void)
 {
     struct ble_hs_adv_fields  fields;
@@ -377,6 +401,8 @@ static void ble_app_advertise(void)
     }
 }
 
+// Handles connect, subscribe, disconnect and MTU events.
+// Advertising restarts after a disconnect.
 static int ble_gap_event(struct ble_gap_event *event, void *arg)
 {
     switch (event->type) {
@@ -423,6 +449,7 @@ static int ble_gap_event(struct ble_gap_event *event, void *arg)
     return 0;
 }
 
+// Runs when the BLE host is ready: sets the address and starts advertising.
 static void ble_app_on_sync(void)
 {
     int rc = ble_hs_util_ensure_addr(0);
@@ -433,11 +460,13 @@ static void ble_app_on_sync(void)
     ble_app_advertise();
 }
 
+// Logs the reason if the BLE host resets.
 static void ble_on_reset(int reason)
 {
     ESP_LOGE(TAG, "BLE host reset, reason=%d", reason);
 }
 
+// FreeRTOS task that runs the NimBLE host.
 static void ble_host_task(void *param)
 {
     ESP_LOGI(TAG, "BLE host task started");
@@ -445,6 +474,7 @@ static void ble_host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
+// Starts NimBLE and registers the GATT service.
 void ble_start(void)
 {
     int rc;
@@ -472,6 +502,7 @@ void ble_start(void)
     nimble_port_freertos_init(ble_host_task);
 }
 
+// Stores the latest packet and notifies the PC if subscribed.
 int ble_send_value(const void *data, uint16_t len)
 {
     if (data == NULL || len == 0 || len > BLE_PAYLOAD_MAX) {

@@ -1,6 +1,6 @@
 /******************************************************************************
  * File:        Helpers.c
- * Author:      Mauricio
+ * Author:      Mauricio Chacin
  * Description:
  * Contains the low-level hardware driver functions for the wearable health
  * monitoring system. Handles the initialization and configuration of two
@@ -11,6 +11,8 @@
  * heart rate and SpO2 sensor, and configures the OLED display by writing
  * the required control registers.
  *
+ * Function descriptions are in Drivers.h.
+ *
  ******************************************************************************/
 #include "driver/i2c_master.h"
 #include "Drivers.h"
@@ -18,13 +20,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-//Handle Variables for I2C
+// I2C bus and device handles
 i2c_master_bus_handle_t busSensor;
 i2c_master_bus_handle_t busOled;
 i2c_master_dev_handle_t Temp_dev;
 i2c_master_dev_handle_t Heart_dev;
 i2c_master_dev_handle_t Oled_dev;
 
+// Creates both I2C buses and adds the three devices.
 void i2c_init()
 {
     i2c_master_bus_config_t bus_cfg_one = {
@@ -66,17 +69,20 @@ void i2c_init()
     ESP_ERROR_CHECK(i2c_master_bus_add_device(busOled, &Oled_cfg, &Oled_dev));
 }
 
+// Reads bytes from a device register.
 esp_err_t read_reg(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *buf, size_t len)
 {
     return i2c_master_transmit_receive(dev, &reg, 1, buf, len, I2C_TIMEOUT);
 }
 
+// Writes one byte to a device register.
 esp_err_t write_reg(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t val)
 {
     uint8_t data[2] = { reg, val };
     return i2c_master_transmit(dev, data, 2, I2C_TIMEOUT);
 }
 
+// Configures the MAX30102.
 void Heart_init()
 {
     uint8_t id = 0;
@@ -99,6 +105,7 @@ void Heart_init()
 }
 
 
+// Sends the OLED start-up commands.
 void Oled_init(){
     write_reg(Oled_dev, 0x00,0xAE); // Display OFF
 
