@@ -1,4 +1,25 @@
-"""Live dashboard for the HeartBeatMonitor. Run: python dashboard.py"""
+#==============================================================================
+#  dashboard.py  |  Live PC Dashboard
+#------------------------------------------------------------------------------
+#  Author:   Andrei
+#  Date:     December 19, 2026
+#
+#  Description:
+#  Web dashboard for the HeartBeatMonitor, built with NiceGUI. Run with
+#  "python dashboard.py"; it opens in the browser at http://localhost:8080
+#  and starts the BLE connection from ble_link.py in the background.
+#
+#  - Value panels: current BPM, SpO2 and temperature, with the standard
+#    deviation under BPM and SpO2.
+#  - Charts: the last 2 minutes of each reading, stacked and linked so that
+#    hovering one shows all three values at that moment.
+#  - Alerts: a gold marker is placed on all three charts when an alert starts
+#    or its reasons change; hovering shows the cause.
+#  - Status: the header shows the connection state, packet count and time of
+#    the last packet. "Pause charts" freezes the charts for inspection.
+#  - Style: colour palette and Libron font (OFL), loaded from the local
+#    fonts/ folder.
+#==============================================================================
 import asyncio
 import json
 import math

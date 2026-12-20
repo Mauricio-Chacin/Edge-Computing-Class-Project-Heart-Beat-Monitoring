@@ -1,6 +1,6 @@
 /******************************************************************************
  * File:        Functions.c
- * Author:      Mauricio
+ * Author:      Mauricio & Gianluca & Andrei
  * Description:
  * Contains the main supporting functions for the wearable health monitoring
  * system. Handles temperature and heart rate sensor readings, EMA filtering,

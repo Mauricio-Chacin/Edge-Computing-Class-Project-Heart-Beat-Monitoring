@@ -1,4 +1,24 @@
-"""BLE link to the HeartBeatMonitor ESP32: connect, decode, auto-reconnect."""
+#==============================================================================
+#  ble_link.py  |  BLE Connection and Packet Decoding
+#------------------------------------------------------------------------------
+#  Author:   Andrei
+#  Date:     December 19, 2026
+#
+#  Description:
+#  Connects the PC dashboard to the ESP32 over BLE and keeps the latest
+#  readings in memory for dashboard.py to display.
+#
+#  - Connection: finds the device named "HeartBeatMonitor", subscribes to
+#    its characteristic, and reconnects automatically every 3 s if the
+#    connection drops.
+#  - Decoding: turns each 24-byte packet (5 floats + alert reason byte +
+#    3 padding bytes) back into named values; the layout must match
+#    sensor_data_t in Drivers.h.
+#  - History: keeps the last 120 s of readings and the alert events for the
+#    charts. Nothing is saved to disk, for data privacy.
+#  - Sessions: when data resumes after a gap of 5 s or more, the history is
+#    cleared, since a new person is assumed.
+#==============================================================================
 import asyncio
 import math
 import struct

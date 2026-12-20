@@ -9,6 +9,8 @@
 //                   SpO2 comes from the ratio of the red and IR pulses. See      //
 //                   ppg_hr_spo2.h for how to use it.                             //
 //                                                                                //
+//      Name: Gianluca                                                            //
+//                                                                                //
 //      Date: December 18, 2026                                                   //
 //                                                                                //
 ////////////////////////////////////////////////////////////////////////////////////

@@ -10,6 +10,8 @@
 //                   the full 10 s (after about 11.4 s). SpO2 uses a generic          //
 //                   formula and is not calibrated.                                   //
 //                                                                                    //
+//      Name: Gianluca                                                                //
+//                                                                                    //
 //      Date: December 18, 2026                                                       //
 //                                                                                    //
 ////////////////////////////////////////////////////////////////////////////////////////

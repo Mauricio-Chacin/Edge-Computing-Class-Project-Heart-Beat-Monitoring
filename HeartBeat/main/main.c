@@ -1,6 +1,6 @@
 /******************************************************************************
  * File:        main.c
- * Author:      Mauricio
+ * Author:      Mauricio & Gianluca & Andrei
  * Description:
  * Main application file for a wearable health monitoring system based on
  * ESP32. The application collects heart rate (BPM), blood oxygen saturation

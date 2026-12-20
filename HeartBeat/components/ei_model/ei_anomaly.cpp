@@ -7,6 +7,8 @@
 //                   temperature and returns the anomaly score, through plain C   //
 //                   functions that main.c can call.                              //
 //                                                                                //
+//      Name: Gianluca                                                            //
+//                                                                                //
 //      Date: December 18, 2026                                                   //
 //                                                                                //
 ////////////////////////////////////////////////////////////////////////////////////

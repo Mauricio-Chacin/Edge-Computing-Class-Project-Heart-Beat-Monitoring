@@ -6,6 +6,8 @@
 //                   stay in C. A window is ei_anomaly_window_rows() rows of 3      //
 //                   values, oldest row first: bpm, spo2, temp_c.                   //
 //                                                                                  //
+//      Name: Gianluca                                                              //
+//                                                                                  //
 //      Date: December 18, 2026                                                     //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
