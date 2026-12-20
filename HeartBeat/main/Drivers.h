@@ -1,8 +1,8 @@
 /******************************************************************************
  * File:        Drivers.h
  * Author:      Mauricio Chacin
- *		Gianluca D'Altorio
- *		Andrei Prodan
+ *		        Gianluca D'Altorio
+ *		        Andrei Prodan
  * Description:
  * Central header file for the wearable health monitoring system. Defines
  * hardware configuration macros, sensor parameters, sampling settings,
