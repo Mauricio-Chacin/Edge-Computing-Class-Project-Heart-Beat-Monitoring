@@ -1,3 +1,21 @@
+/******************************************************************************
+ * File:        Functions.c
+ * Author:      Mauricio
+ * Description:
+ * Contains the main supporting functions for the wearable health monitoring
+ * system. Handles temperature and heart rate sensor readings, EMA filtering,
+ * and signal processing.
+ *
+ * Provides OLED display management functions, including bitmap conversion,
+ * numerical reading display, and alert notifications. It also evaluates
+ * physiological measurements against predefined thresholds to identify
+ * abnormal readings.
+ *
+ * Implements Bluetooth Low Energy communication using the NimBLE stack,
+ * including GATT service configuration, device advertising, connection
+ * management, notifications, and sensor data transmission.
+ *
+ ******************************************************************************/
 #include "driver/i2c_master.h"
 #include "Drivers.h"
 #include "esp_err.h"
@@ -31,8 +49,6 @@ static uint16_t     latest_payload_len = 1;
 static portMUX_TYPE ble_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static int ble_gap_event(struct ble_gap_event *event, void *arg);
-
-// OLED bitmap 128x64
 
 
 
