@@ -1,8 +1,8 @@
 /******************************************************************************
  * File:        Drivers.h
  * Author:      Mauricio Chacin
- *		        Gianluca D'Altorio
- *		        Andrei Prodan
+ *              Gianluca D'Altorio
+ *              Andrei Prodan
  * Description:
  * Central header file for the wearable health monitoring system. Defines
  * hardware configuration macros, sensor parameters, sampling settings,
@@ -112,7 +112,7 @@ typedef struct {
 /* Function prototypes. Each function is described here; the code is in
  * Helpers.c (hardware setup) and Functions.c (everything else). */
 
-/* ---------- Hardware setup (Helpers.c) ---------- */
+/* Hardware setup (Helpers.c) */
 
 /******************************************************************************
  * Function:    i2c_init
@@ -163,7 +163,7 @@ void Heart_init(void);
  ******************************************************************************/
 void Oled_init(void);
 
-/* ---------- Sensors and filtering (Functions.c) ---------- */
+/* Sensors and filtering (Functions.c) */
 
 /******************************************************************************
  * Function:    Temp_read
@@ -193,7 +193,7 @@ bool Heart_read_sample(uint32_t *red, uint32_t *ir);
  ******************************************************************************/
 float EMAFilter(float sample);
 
-/* ---------- OLED display (Functions.c) ---------- */
+/* OLED display (Functions.c) */
 
 /******************************************************************************
  * Function:    OLED_WriteBuffer
@@ -287,7 +287,7 @@ void OledShowAlert(uint8_t *AlertScreen, uint8_t *BaseScreen);
  ******************************************************************************/
 void OLED_Clear(void);
 
-/* ---------- Alerts and statistics (Functions.c) ---------- */
+/* Alerts and statistics (Functions.c) */
 
 /******************************************************************************
  * Function:    AlertReasons
@@ -321,7 +321,7 @@ void PrintAlertReasons(uint8_t reasons);
  ******************************************************************************/
 float WindowStd(const float *window, int rows, int col);
 
-/* ---------- Queues (Functions.c) ---------- */
+/* Queues (Functions.c) */
 
 /******************************************************************************
  * Function:    display_send
@@ -333,7 +333,7 @@ float WindowStd(const float *window, int rows, int col);
  ******************************************************************************/
 void display_send(QueueHandle_t display,const display_msg_t *m);
 
-/* ---------- BLE (Functions.c) ---------- */
+/* BLE (Functions.c) */
 
 /******************************************************************************
  * Function:    ble_start
